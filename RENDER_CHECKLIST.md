@@ -71,7 +71,7 @@ curl -X GET "https://visa-global-bot.onrender.com/send-recordatorios" \
   -H "X-Admin-Secret: [FOLLOWUP_SECRET]"
 ```
 
-Esperado: `{"status": "enviando", "destinatarios": ["Luis Seas", "Zoila Guaman", "Paul Fernando", "Jenny Enid", "Mileidy", "Paul Smith"]}`
+Esperado: `{"status": "enviando", "destinatarios": [...]}`
 
 ## Flujos Críticos
 

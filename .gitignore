@@ -8,3 +8,9 @@ __pycache__/
 *.log
 venv/
 .venv/
+
+# Datos de clientes: nunca en GitHub
+pdfs/
+casos_privados.json
+*bienvenida*.json
+graphify-out/

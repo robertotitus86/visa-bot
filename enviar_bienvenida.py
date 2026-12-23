@@ -7,6 +7,7 @@ Uso:
 
 Editar los datos del CASO abajo antes de cada ejecucion.
 """
+import json
 import os
 import base64
 import requests as req
@@ -15,30 +16,11 @@ RESEND_FROM = "Asesoria Visa Global <recordatorios@asesoriadevisadosglobal.com>"
 PDF_DIR = os.path.join(os.path.dirname(__file__), "pdfs")
 
 # ─── EDITAR PARA CADA CLIENTE NUEVO ──────────────────────────────────────────
-# Caso activo: Joycet Alejandra Alcivar Alcivar.
-CASO = {
-    "tratamiento": "Estimada Joycet",
-    "preparado": "preparada",
-    "email": "joycetalcivar01@gmail.com",
-    "bcc": ["nanotiendaec@gmail.com"],
-    "simulador": "https://www.asesoriadevisadosglobal.com/joycet-alcivar.html",
-    "pdf": "pdf-joycet-alcivar.pdf",
-    "pdf_extra": ["pdf-joycet-alcivar-checklist.pdf", "pdf-joycet-alcivar-guia-uso.pdf"],
-    "fortalezas": [
-        "Trabajo actual estable como cajera en Corporación La Favorita; antes asistente de ventas en Ultra UV",
-        "Estudiante de Odontología en la Universidad Bolivariana del Ecuador desde octubre de 2024",
-        "Viaje corto de 5 días a Orlando, en familia, con hospedaje definido",
-        "Sin familiares ni contactos en EE.UU. y sin peticiones de inmigrante",
-        "Declaraste con honestidad tu negativa de 2023 y puedes explicar qué cambió desde entonces",
-    ],
-    "cita_texto": "Lunes 30 de noviembre 2026, 8:30 AM",
-    "practicas": "",
-    "lugar": "Consulado General de EE.UU. en Guayaquil &middot; Calle Santa Ana y Av. José Rodríguez Bonín, sector San Eduardo",
-    "asunto": "Tu simulador de entrevista y tus guías están listos — cita lunes 30 de noviembre",
-    "aviso": ("Tu cita es en pocos días, así que empieza hoy. En las respuestas modelo donde veas [corchetes], "
-              "completa con tu dato real (por ejemplo, tu fecha de ingreso a La Favorita o a qué se dedica Armando). "
-              "Lleva impresa la confirmación del DS-160 nuevo (<strong>AA00FX9FL5</strong>) y descarta el anterior."),
-}
+# El caso se lee de un JSON privado fuera del repositorio (ruta en CASO_BIENVENIDA).
+# Claves: tratamiento, preparado, email, bcc, simulador, pdf, pdf_extra, fortalezas,
+#         cita_texto, practicas, lugar, asunto, aviso
+with open(os.environ["CASO_BIENVENIDA"], encoding="utf-8") as _f:
+    CASO = json.load(_f)
 
 # Shirma Cortes y Michelle Revelo: cita 13 agosto 2026 ya paso — casos cerrados (19 ago 2026).
 # Paola Samaniego y Karen Beltran: casos cerrados (31 ago 2026).

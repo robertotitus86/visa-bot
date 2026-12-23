@@ -41,18 +41,19 @@ from uk_flow import (
     cancelar_sesion_uk, iniciar_sesion_uk, obtener_datos_sesion_uk,
 )
 
-app = FastAPI()
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["https://www.asesoriadevisadosglobal.com", "https://robertotitus86.github.io", "http://localhost", "http://127.0.0.1"],
     allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "X-Admin-Pin"],
 )
 
 ANTHROPIC_KEY       = os.getenv("ANTHROPIC_API_KEY")
 VERIFY_TOKEN        = os.getenv("VERIFY_TOKEN", "visaglobal2026")
 FOLLOWUP_SECRET     = os.getenv("FOLLOWUP_SECRET", "")       # REQUERIDO en Render — vacío = todos los endpoints admin bloqueados
+ADMIN_PIN           = os.getenv("ADMIN_PIN", "")             # mismo PIN del CRM; vacío = /extract-pdfs bloqueado
 META_APP_SECRET     = os.getenv("META_APP_SECRET", "")       # firma webhook Meta; si vacío, sin verificación
 ADMIN_PANEL_SECRET  = os.getenv("ADMIN_PANEL_SECRET", "")    # REQUERIDO en Render — vacío = panel /admin bloqueado
 WA_TOKEN            = os.getenv("WA_TOKEN", "")
@@ -267,36 +268,6 @@ async def get_ai_response(phone: str, user_message: str) -> tuple[str, dict | No
             phone_number_id
         )
 
-    # ── PDFs PERSONALIZADOS FAMILIA SEAS GUAMÁN ───────────────────
-    TELEFONOS_PREP = {"593997119313", "593988229894"}
-    tel_check = "".join(filter(str.isdigit, phone))
-    if tel_check in TELEFONOS_PREP:
-        msg_l = user_message.lower()
-        if any(p in msg_l for p in ["checklist","documentos","lista","que necesito","que llevar","papeles"]):
-            send_whatsapp_document(
-                phone,
-                "https://www.asesoriadevisadosglobal.com/checklist-seas-guaman.pdf",
-                "Checklist_Documentos_Seas_Guaman.pdf",
-                "Tu checklist de documentos personalizado para la entrevista consular",
-                phone_number_id
-            )
-        elif any(p in msg_l for p in ["plan","que hacer","pasos","preparar","cronograma"]):
-            send_whatsapp_document(
-                phone,
-                "https://www.asesoriadevisadosglobal.com/plan-seas-guaman.pdf",
-                "Plan_de_Accion_Seas_Guaman.pdf",
-                "Tu plan de accion semana a semana antes de la entrevista",
-                phone_number_id
-            )
-        elif any(p in msg_l for p in ["simulador","practicar","preguntas","entrevista","portal"]):
-            send_whatsapp_document(
-                phone,
-                "https://www.asesoriadevisadosglobal.com/guia-simulador-seas.pdf",
-                "Guia_Simulador_Seas_Guaman.pdf",
-                "Guia completa del simulador personalizado para tu familia",
-                phone_number_id
-            )
-
     # Registrar en log del admin
     from datetime import datetime as _dt
     _hora = _dt.now().strftime("%H:%M")
@@ -483,17 +454,30 @@ def _resumen_practica_simuladores() -> list:
     Best-effort — si falla, no rompe el resumen diario."""
     try:
         from crm_lookup import SHEETS_WEBHOOK
-        r = httpx.get(f"{SHEETS_WEBHOOK}?action=resumenPractica&horas=24", timeout=8)
+        r = httpx.get(SHEETS_WEBHOOK, params={"action": "resumenPractica", "horas": 24, "secret": FOLLOWUP_SECRET},
+                      timeout=8, follow_redirects=True)
         data = r.json()
+        if data.get("status") != "ok":
+            return ["🧑‍🎓 *Práctica del simulador:* ⚠️ no pude consultar el registro (revisar despliegue del Apps Script)."]
         clientes = data.get("clientes", {})
-        if not clientes:
-            return ["🧑‍🎓 *Práctica del simulador (24h):* nadie practicó hoy."]
         lineas = ["🧑‍🎓 *Práctica del simulador (24h):*"]
+        vistos = set()
         for nombre, c in clientes.items():
-            if c["aperturas"] == 0 and c["respuestas"] == 0:
+            if c["aperturas"] == 0 and c["respuestas"] == 0 and not c.get("emails"):
                 continue
-            estado = "abrió pero no practicó" if c["respuestas"] == 0 else f"{c['respuestas']} respuestas ({c['bien']} bien, {c['mejorar']} mejorar, {c['riesgo']} riesgo)"
+            vistos.add(nombre.lower())
+            estado = ("abrió pero no practicó" if c["aperturas"] else "solo abrió el correo") if c["respuestas"] == 0 else f"{c['respuestas']} respuestas ({c['bien']} bien, {c['mejorar']} mejorar, {c['riesgo']} riesgo)"
             lineas.append(f"• {nombre}: {estado}")
+        # Seguimiento: clientes activos (con cita futura) que NO abrieron el simulador
+        from recordatorios import FAMILIAS
+        from datetime import date as _d
+        for f in FAMILIAS:
+            if not f["cita"] or f["cita"] < _d.today():
+                continue
+            for d in f["destinatarios"]:
+                clave = d["nombre"].lower().replace("í", "i")
+                if not any(clave in v.replace("í", "i") for v in vistos):
+                    lineas.append(f"• ❗ {d['nombre']}: NO abrió el simulador (cita {f['cita'].strftime('%d/%m')}) — escribirle")
         return lineas
     except Exception as e:
         print(f"[Resumen] Práctica simulador no disponible: {e}")
@@ -894,11 +878,11 @@ async def ping():
 
 @app.get("/send-recordatorios")
 async def send_recordatorios_manual(request: Request):
-    """Disparo manual de recordatorios Seas Guaman. Requiere X-Admin-Secret."""
+    """Disparo manual de recordatorios. Requiere X-Admin-Secret."""
     _require_admin(request)
     import threading
     threading.Thread(target=enviar_recordatorios, daemon=True).start()
-    return {"status": "enviando", "destinatarios": ["Luis Seas", "Zoila Guaman"]}
+    return {"status": "enviando"}
 
 
 @app.get("/send-resumen")
@@ -1277,18 +1261,29 @@ async def reset_conversation(phone: str, request: Request):
 
 
 # ── Endpoint: extracción de texto desde PDFs (DS-160 anteriores) ──
+MAX_PDF_BYTES = 10 * 1024 * 1024
+
 @app.post("/extract-pdfs")
-async def extract_pdfs(files: List[UploadFile] = File(...)):
+async def extract_pdfs(request: Request, files: List[UploadFile] = File(...)):
     """
     Recibe hasta 5 archivos PDF, extrae el texto de cada uno con pdfplumber
     y lo devuelve como JSON. Usado desde admin.html para analizar DS-160 anteriores.
     """
+    ip = request.headers.get("x-forwarded-for", request.client.host or "unknown").split(",")[0].strip()
+    if not _check_rate_limit("pdf-" + ip):
+        raise HTTPException(status_code=429, detail="Demasiadas solicitudes")
+    if not ADMIN_PIN:
+        raise HTTPException(status_code=503, detail="ADMIN_PIN no configurado en Render")
+    if not hmac.compare_digest(request.headers.get("X-Admin-Pin", "").encode(), ADMIN_PIN.encode()):
+        raise HTTPException(status_code=403, detail="No autorizado")
     if len(files) > 5:
         raise HTTPException(status_code=400, detail="Maximo 5 archivos por solicitud")
 
     resultados = []
     for f in files:
-        contenido = await f.read()
+        contenido = await f.read(MAX_PDF_BYTES + 1)
+        if len(contenido) > MAX_PDF_BYTES:
+            raise HTTPException(status_code=413, detail="Cada PDF debe pesar menos de 10 MB")
         texto = ""
         try:
             with pdfplumber.open(io.BytesIO(contenido)) as pdf:

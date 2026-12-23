@@ -16,15 +16,13 @@
 
 ### B. Flujos Críticos ✅
 - [x] Mensaje WhatsApp → Respuesta IA (Anthropic)
-- [x] Recordatorios diarios 9:00 AM (Seas Guamán + Rodriguez Masache)
+- [x] Recordatorios diarios 9:00 AM (los clientes activos)
 - [x] Resumen diario 8:00 PM a PERSONAL_PHONE
 - [x] Seguridad: endpoints admin protegidos
 - [x] Rate limiting: 20 msgs/hora por teléfono
 
 ### C. Correcciones Realizadas HOY
-1. **Jenny Masache** — Información actualizada
-   - Presidenta del Patronato desde 2023 ✅
-   - Administra Granja Familiar El Piolín ✅
+1. **Cliente** — Información actualizada
    - Archivos actualizados: recordatorios.py, simuladores ✅
 
 2. **Validación de claves** — Sistema a prueba de fallos
@@ -50,7 +48,7 @@
 ✅ Trigger: Cron — Cada día a las 9:00 AM
 ✅ Destinatarios:
    • Luis Seas + Zoila Guamán
-   • Paul Fernando Rodriguez + Jenny Masache + Mileidy + Paul Smith
+   • (clientes)
 ✅ Métodos: WhatsApp + Email (Resend API)
 ✅ Contenido: Simulador personalizado + Consejo del día + Cuenta regresiva
 ```
@@ -96,7 +94,7 @@ curl https://visa-global-bot.onrender.com/ping
 # Esperado: {"status": "ok"} ✅
 
 # Test 2: Verifica que los recordatorios se enviaron
-# (Revisa WhatsApp si Seas Guamán y Rodriguez Masache recibieron a las 9:00 AM)
+# (Revisa WhatsApp si los clientes activos recibieron a las 9:00 AM)
 
 # Test 3: A las 8:00 PM, verifica tu WhatsApp
 # (Deberías recibir "RESUMEN DE CONVERSACIONES")
@@ -178,7 +176,7 @@ curl -X GET https://visa-global-bot.onrender.com/send-resumen \
 
 1. **Render está down:**
    - Dashboard: https://dashboard.render.com
-   - API key: rnd_QmpPrz137dqHDRI3MwBSuPNkchh0
+   - API key: (solo en Render, nunca en el repositorio)
    - Service: srv-d7qmgp3bc2fs73fqbevg
 
 2. **APIs externas:**
